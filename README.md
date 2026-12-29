@@ -74,8 +74,10 @@ sudo install -d -m 700 -o 1000 -g 1000 data
 
 Generate your unique secret keys automatically using Docker:
 
+> use node:26-alpine or node:24-alpine
+
 ```sh
-sudo docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" -w /work node:24-alpine node cli/setup.mjs
+sudo docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" -w /work node:26-alpine node cli/setup.mjs
 nano .env
 sudo chmod 600 /var/www/lifelog/.env
 ```
@@ -136,7 +138,7 @@ docker builder prune -f
 
 ## Local Computer Setup
 
-Want to try LifeLog on your own Mac or Linux computer first? Make sure **Node.js 24** (`>=24.12.0 <25`) is installed, then run:
+Want to try LifeLog on your own Mac or Linux computer first? Make sure **Node.js 24 or 26** is installed, then run:
 
 ```sh
 npm install --global pnpm@latest
@@ -178,7 +180,7 @@ LifeLog includes a built-in command-line tool for setup, checking journal stats,
 
 | Command | What it does |
 | --- | --- |
-| `sudo docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" -w /work node:24-alpine node cli/setup.mjs` | Generates a brand-new `.env` file with fresh secret keys (refuses to overwrite an existing `.env`). |
+| `sudo docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" -w /work node:26-alpine node cli/setup.mjs` | Generates a brand-new `.env` file with fresh secret keys (refuses to overwrite an existing `.env`). |
 | `sudo docker compose exec lifelog node cli/index.mjs status` | Shows whether an owner account is registered, total entries, and how many are public. |
 | `sudo docker compose exec lifelog node cli/index.mjs reset-password` | Privately prompts you for a new password (12–100 characters) and signs out all devices. |
 
