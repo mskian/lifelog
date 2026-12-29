@@ -152,7 +152,7 @@ const server = createServer(
         q = url.searchParams,
         method = req.method;
       if (url.origin !== origin) return fail();
-      if (path === "/api/reachable" && method === "HEAD") {
+      if (path === "/api/reachable" && (method === "HEAD" || method === "GET")) {
         res.setHeader("X-LifeLog-Ready", "1");
         res.writeHead(204);
         return res.end();

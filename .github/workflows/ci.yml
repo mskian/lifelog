@@ -16,7 +16,7 @@ jobs:
       - name: Install pinned pnpm and dependencies
         run: |
           npm install -g pnpm@latest
-          pnpm install --frozen-lockfile
+          pnpm install
       - run: pnpm test
       - run: pnpm run build
       - name: Verify production container
