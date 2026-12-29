@@ -8,7 +8,7 @@
 
 **LifeLog** is a fast, private, self-hosted personal journal for daily notes, personal release notes, achievements, and life milestones. Keep your writing encrypted on your own server, visualize your year with a GitHub-style activity dot graph, review yearly recaps, and optionally share selected entries with clean public links.
 
-[Overview](#what-is-lifelog) · [Features](#key-features) · [Install on VPS](docker.md) · [Server Setup (Docker)](#server-setup-with-docker) · [Local Setup](#local-computer-setup) · [How to Use](#how-to-use-lifelog) · [CLI Commands](#full-cli-commands) · [Docker Commands](#full-docker-commands) · [Settings](#settings-guide) · [Backup & Restore](#backup-and-restore) · [Troubleshooting](#troubleshooting) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [API Reference](#lifelog-api-reference-security--architecture-flow)  
+[Overview](#what-is-lifelog) · [Features](#key-features) · [Install on VPS](docker.md) · [Server Setup (Docker)](#server-setup-with-docker-direct-build-method-best-for-local-system-and-homelabs) · [Local Setup](#local-computer-setup) · [How to Use](#how-to-use-lifelog) · [CLI Commands](#full-cli-commands) · [Docker Commands](#full-docker-commands) · [Settings](#settings-guide) · [Backup & Restore](#backup-and-restore) · [Troubleshooting](#troubleshooting) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [API Reference](#lifelog-api-reference-security--architecture-flow)  
 
 ---
 
