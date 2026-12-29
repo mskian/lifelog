@@ -54,14 +54,15 @@ sudo ss -ltn 'sport = :4827'
 
 Make sure Docker and Docker Compose both print version numbers. Port `4827` should be free (if something else uses it, pick another port in `.env`).
 
-### Step 2: Unpack the files
+### Step 2: Download and Setup
 
-Run these commands from the folder where you downloaded `LifeLog-v1.0.0.zip`:
+- Clone this Github repo
 
 ```sh
-sudo mkdir -p /var/www/lifelog
+cd /var/www/
+git clone https://github.com/mskian/lifelog.git
+cd lifelog
 sudo chown -R 1000:1000 /var/www/lifelog
-cd /var/www/lifelog
 sudo install -d -m 700 -o 1000 -g 1000 data
 ```
 
