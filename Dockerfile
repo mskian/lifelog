@@ -1,4 +1,4 @@
-FROM node:24-alpine AS base
+FROM node:26-alpine AS base
 WORKDIR /var/www/lifelog
 COPY package.json pnpm-lock.yaml ./
 RUN npm install -g pnpm@latest
@@ -11,7 +11,7 @@ RUN pnpm run build
 FROM base AS dependencies
 RUN pnpm install --prod --frozen-lockfile
 
-FROM node:24-alpine AS runner
+FROM node:26-alpine AS runner
 WORKDIR /var/www/lifelog
 ENV NODE_ENV=production DATA_DIR=/data TZ=Asia/Kolkata
 RUN apk add --no-cache tzdata && mkdir -p /data && chown 1000:1000 /data
