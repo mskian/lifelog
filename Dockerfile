@@ -23,5 +23,5 @@ COPY cli ./cli
 COPY src/lib/format.ts ./src/lib/format.ts
 USER 1000:1000
 EXPOSE 4827
-HEALTHCHECK --interval=5s --timeout=5s --start-period=10s --retries=6 CMD ["node","--max-old-space-size=48","-e","fetch('http://127.0.0.1:'+(process.env.PORT||4827)+'/api/reachable',{method:'HEAD',signal:AbortSignal.timeout(3500)}).then(r=>process.exit(r.status===204&&r.headers.get('x-lifelog-ready')==='1'?0:1)).catch(()=>process.exit(1))"]
-CMD ["node","server/start.mjs"
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 CMD ["node","-e","fetch('http://127.0.0.1:'+(process.env.PORT||4827)+'/api/reachable',{method:'HEAD',signal:AbortSignal.timeout(3500)}).then(r=>process.exit(r.status===204&&r.headers.get('x-lifelog-ready')==='1'?0:1)).catch(()=>process.exit(1))"]
+CMD ["node","server/start.mjs"]
