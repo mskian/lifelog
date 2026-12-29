@@ -1,4 +1,4 @@
-# LifeLog Security Guide (v1.0.0)
+# LifeLog Security Guide
 
 LifeLog is built to keep your personal journal private and safe without needing a complicated setup. This guide explains how your notes are protected and the simple habits that keep your installation secure.
 
