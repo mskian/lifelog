@@ -1,6 +1,7 @@
 services:
   lifelog:
     build: .
+    container_name: lifelog
     network_mode: host
     restart: unless-stopped
     init: true
