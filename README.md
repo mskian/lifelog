@@ -282,6 +282,100 @@ After restoring, reset your password with the CLI command to clear any old sign-
 
 ---
 
+# LifeLog API Reference, Security & Architecture Flow
+
+## Full API List
+
+| Endpoint | Method | Usage | Input / Params | Response | Auth & Security |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `/api/reachable` | `HEAD` | Server health check & offline reconnection probe | None | `204 No Content` + `X-LifeLog-Ready: 1` | Public probe; bypasses auth; strict origin & path check |
+| `/api/login-challenge` | `GET` | Issue a 15-minute signed pre-login challenge before sign-in or sign-up | Header: `X-LifeLog: 1` (no query params) | `200 { token }` + `Set-Cookie` (`lifelog.login`) | `api` rate limit; `Sec-Fetch-Site` + `Origin` check; HMAC-SHA256 signed nonce cookie (`HttpOnly`, `SameSite=Strict`, `Secure` in prod) |
+| `/api/auth/sign-up/email` | `POST` | One-time owner account creation | JSON (`<= 4 KB`): `{ name, email, password, setup }` | `200 true` + session cookie | Challenge cookie + `X-CSRF` challenge token + `X-LifeLog: 1` + `Origin` match + timing-safe `SETUP_KEY` check + single-owner lock + `signup`, `identity`, `global` limits + max 2 concurrent hashes |
+| `/api/auth/sign-in/email` | `POST` | Sign in to the owner account | JSON (`<= 4 KB`): `{ email, password }` (12–100 chars) | `200 true` + session cookie | Challenge cookie + `X-CSRF` challenge token + `X-LifeLog: 1` + `Origin` match + `signin`, `identity`, `global` limits + max 2 concurrent hashes |
+| `/api/auth/sign-out` | `POST` | Revoke active session and sign out | JSON: `{}` | `200 true` + cleared cookie | Active session cookie + session-bound HMAC `X-CSRF` + `X-LifeLog: 1` + `Origin` match + `api` limit |
+| `/api/me` | `GET` | Get current session status, owner name, CSRF token, and setup state | None | `200 { name, csrf, setup }` | Validates session (12h max / 30m idle via `sessionGuard`); `Sec-Fetch-Site`, `Origin`, `api` limit |
+| `/api/year` | `GET` | Fetch daily entry counts grouped by category for heatmap & yearly recap | Query: `?year=YYYY` (`1900`–`9999`) | `200 [{ day, kind, n }]` | Owner session (`401` if unauthenticated); single `year` param enforced; bounded 4-entry cache invalidated on DB write; `api` limit |
+| `/api/entries` | `GET` | Fetch paginated decrypted timeline entries (5 per page) | Query: `?year=YYYY&kind=...&day=YYYY-MM-DD&page=N` | `200 { total, page, pageSize, pages, rows }` | Owner session (`401`); strict allowlisted params (no duplicates); scoped to `owner`; AES-256-GCM AAD decryption; `api` limit |
+| `/api/entry/:id` | `GET` | Fetch a single private or public entry for the dedicated reader page | Path: UUID v4 `:id` (no query params) | `200 { id, day, clock, kind, title, body, shared }` | Owner session (`401`); strict UUID regex; scoped `WHERE owner=? AND id=?`; AES-256-GCM AAD decryption; `api` limit |
+| `/api/entries` | `POST` | Create a new entry (`id: ""`) or update an existing entry (`id: "<uuid>"`) | JSON (`<= 64 KB`): `{ id, day, clock, kind, title, body, shared }` | `200 true` | Owner session + session-bound `X-CSRF` + `X-LifeLog: 1` + `Origin`; strict schema validation (`title <= 120`, `body <= 5,000`, valid date/time, `shared` `0\|1`); AES-256-GCM encryption; `write` + `api` limits |
+| `/api/delete` | `POST` | Permanently delete an entry and revoke its public link | JSON: `{ id: "<uuid>" }` | `200 true` | Owner session + session-bound `X-CSRF` + `X-LifeLog: 1` + `Origin`; scoped `WHERE owner=? AND id=?`; invalidates year cache; `write` + `api` limits |
+| `/api/public/:id` | `GET` | Read a publicly shared entry without signing in | Path: UUID v4 `:id` (no query params) | `200 { id, day, clock, kind, title, body, shared }` | No auth required; strict UUID regex; only serves rows with `shared=1`; AES-256-GCM AAD decryption; `public` + `api` limits |
+| `/`, `/p/:id` | `GET`, `HEAD` | Serve React SPA shell or public entry page | None | `200 text/html` | Strict CSP, `X-Frame-Options: DENY`, `X-Robots-Tag: noindex, nofollow, noarchive`, `no-store` |
+| `/assets/*`, `/icons/*`, `/sw.js`, `/offline.*` | `GET`, `HEAD` | Serve static frontend bundles, PWA manifest, icons, and offline page | None | Static file (`200`) or `404` | Strict filename allowlist; immutable 1-year cache on hashed `/assets/*` only |
+
+---
+
+## Security Controls & Rate Limits
+
+| Layer | Rule / Policy | Protection Goal |
+| :--- | :--- | :--- |
+| **Field Encryption (`server/vault.ts`)** | AES-256-GCM with random 96-bit IV and 128-bit auth tag per `title` and `body`; AAD bound to `id`, `owner`, `day`, `clock`, `kind`, `shared`, `field` | Protects journal text at rest and detects any row tampering or field swapping |
+| **Authentication & Sessions** | Better Auth password hashing; single-owner registration lock; `__Host-lifelog.session_token` (`HttpOnly`, `Secure`, `SameSite=Strict`) | Prevents unauthorized sign-ups, cookie theft via XSS, and cross-site cookie leaks |
+| **Session Expiry & Auto-Lock** | 12-hour absolute max, 30-minute idle server timeout (`sessionGuard`), 29-min warning + 30-min browser lock, multi-tab logout sync via `BroadcastChannel` | Protects open sessions on unattended devices |
+| **CSRF & Origin Guard** | `Origin` exact match, `Sec-Fetch-Site` check, `X-LifeLog: 1` custom header, 15-min pre-login cookie challenge, session-bound HMAC `X-CSRF` | Blocks cross-site request forgery and blind form posts |
+| **HTTP Security Headers** | `Content-Security-Policy` (`default-src 'self'`), `HSTS` (prod), `CORP/COOP: same-origin`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store` | Blocks script injection, clickjacking, search indexing, and proxy caching |
+| **Markdown Sanitization** | Custom AST parser with zero raw HTML execution, bounded recursion depth, control-char stripping, URL allowlist (`http:`, `https:`, `mailto:`) | Prevents XSS and malicious links in private and public entries |
+| **Rate Limit: General API (`api`)** | 180 requests / 1 minute per client IP | Stops API scraping and request flooding |
+| **Rate Limit: Writes (`write`)** | 45 requests / 1 minute per client IP | Limits rapid entry create/edit/delete bursts |
+| **Rate Limit: Public Reads (`public`)** | 60 requests / 1 minute per client IP | Protects shared `/p/:id` links from abuse |
+| **Rate Limit: Auth (`signin` / `signup` / `identity` / `global`)** | `signin`: 6/5m, `signup`: 6/15m, `identity` (HMAC email): 8/15m, `global`: 24/5m, max 2 concurrent hashes | Blocks brute-force password guessing and CPU exhaustion |
+
+---
+
+## Project Architecture & Workflow Flowchart
+
+```mermaid
+flowchart TD
+    U["User / Browser / PWA"] -->|"HTTPS"| P["Reverse Proxy<br/>(Caddy / Nginx / Cloudflare Tunnel)"]
+    P -->|"HTTP 127.0.0.1:4827"| S["Node.js HTTP Server<br/>(server/index.ts)"]
+
+    subgraph Frontend["Frontend (React 19 + TanStack Query + Custom Markdown AST)"]
+        U --> SW{"Online?"}
+        SW -->|"No (Navigate)"| OFF["Service Worker<br/>/offline.html + /api/reachable probe"]
+        SW -->|"Yes"| ROUTE{"URL Path"}
+        ROUTE -->|"/p/:uuid"| PUBUI["PublicEntryPage<br/>Comfortable Markdown Reader"]
+        ROUTE -->|"/"| GATE["AuthGate<br/>GET /api/me"]
+        GATE -->|"No Session"| LOGIN["Setup or Sign-In Form<br/>Challenge -> Auth POST"]
+        GATE -->|"Authenticated"| WS["Workspace Shell<br/>30m Idle Lock + Multi-Tab Sync"]
+        WS --> OV["Overview<br/>KPIs + GitHub Activity Dots"]
+        WS --> EN["Entries<br/>Filters + 200-Char Excerpt + Read More"]
+        WS --> RD["ReaderPage (#entry/:uuid)<br/>Full Comfortable View"]
+        WS --> ED["EditorPage (#new)<br/>5K Markdown + Toolbar + Preview"]
+        WS --> RC["Recap<br/>Monthly Bars + Category Breakdown"]
+    end
+
+    subgraph Security["Server Security Pipeline (server/guard.ts)"]
+        S --> H["Security Headers + CSP + No-Store"]
+        H --> IP["Resolve Client IP<br/>(PROXY_MODE)"]
+        IP --> RL["Token-Bucket Rate Limiter<br/>(api / write / public / auth)"]
+        RL -->|"Exceeded"| R429["429 Too Many Requests"]
+        RL -->|"Allowed"| CHK["Origin, Sec-Fetch-Site,<br/>X-LifeLog & Body Budget Checks"]
+        CHK --> AUTH{"Endpoint Type"}
+    end
+
+    AUTH -->|"HEAD /api/reachable"| OK204["204 Ready"]
+    AUTH -->|"GET /api/public/:id"| PUBQ["Check shared=1<br/>Decrypt via Vault"]
+    AUTH -->|"/api/auth/*"| CHAL["Verify 15m Challenge Cookie<br/>or Session CSRF -> Better Auth"]
+    AUTH -->|"Private /api/*"| SESS["Better Auth Session +<br/>sessionGuard (12h max / 30m idle)"]
+
+    SESS -->|"Invalid"| R401["401 -> Client Lock Screen"]
+    SESS -->|"Valid"| CSRF{"POST Mutation?"}
+    CSRF -->|"Yes"| VERIFY["Verify Session HMAC X-CSRF<br/>& Strict Input Validation"]
+    CSRF -->|"No (GET)"| READOP["Read /api/year, /api/entries, /api/entry/:id"]
+
+    subgraph Storage["Encrypted Storage (SQLite WAL + AES-256-GCM)"]
+        VERIFY --> ENC["Encrypt title & body with ENTRY_KEY<br/>+ Metadata AAD (vault.ts)"]
+        ENC --> DBW["Write SQLite entry table<br/>+ Invalidate Year Cache"]
+        READOP --> DBR["Query SQLite (owner scoped)<br/>or Bounded Year Cache"]
+        PUBQ --> DBR
+        DBR --> DEC["Decrypt title & body<br/>Verify GCM Auth Tag & AAD"]
+    end
+
+    DEC --> JSON["JSON Response -> React Query Cache -> Safe Markdown AST Render"]
+    DBW --> JSON
+```
+---
+
 ## License
 
 LifeLog is open-source software released under the [MIT License](LICENSE). Bundled fonts and icons retain their respective open licenses in `licenses/`.
