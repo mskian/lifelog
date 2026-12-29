@@ -381,4 +381,4 @@ flowchart TD
 
 ## License
 
-LifeLog is open-source software released under the [MIT License](LICENSE). Bundled fonts and icons retain their respective open licenses in `licenses/`.
+LifeLog is open-source software released under the [MIT License](LICENSE).
