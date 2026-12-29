@@ -12,16 +12,16 @@ services:
     environment:
       DATA_DIR: /data
       NODE_ENV: production
-      NODE_OPTIONS: --max-old-space-size=192
+      NODE_OPTIONS: --max-old-space-size=160
     volumes:
-      - /var/www/lifelog/data:/data
+      - ./data:/data
     tmpfs:
       - /tmp:noexec,nosuid,nodev,size=16m
     cap_drop:
       - ALL
     security_opt:
       - no-new-privileges:true
-    pids_limit: 68
+    pids_limit: 96
     mem_limit: 256m
     logging:
       driver: json-file

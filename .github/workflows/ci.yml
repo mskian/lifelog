@@ -21,6 +21,7 @@ jobs:
       - run: pnpm run build
       - name: Verify production container
         run: |
+          rm -f .env
           node cli/setup.mjs
           sed -i 's|^ORIGIN=.*|ORIGIN=https://journal.example.com|' .env
           sudo install -d -m 700 -o 1000 -g 1000 data
@@ -28,5 +29,11 @@ jobs:
           docker compose up --build -d --wait --wait-timeout 180
           curl -fsSI http://127.0.0.1:4827/api/reachable | grep -i '^X-LifeLog-Ready: 1'
           docker compose exec -T lifelog node cli/index.mjs status
+      - name: Diagnose failed container
+        if: failure()
+        run: |
+          docker compose ps -a
+          docker inspect --format '{{json .State.Health}}' "$(docker compose ps -q lifelog)" || true
+          docker compose logs --tail=50 lifelog || true
       - if: always()
         run: docker compose down --remove-orphans
