@@ -1,0 +1,6 @@
+journal.example.com {
+    reverse_proxy 127.0.0.1:4827 {
+        header_up X-Real-IP {remote_host}
+        header_up -CF-Connecting-IP
+    }
+}

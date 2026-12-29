@@ -1,0 +1,35 @@
+{
+  "name": "lifelog",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A self-hosted journal for personal releases, milestones and achievements.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "benchmark": "node tools/benchmark.mjs",
+    "cli": "node --env-file-if-exists=.env cli/index.mjs",
+    "dev": "node --env-file-if-exists=.env server/start.mjs --dev",
+    "build": "pnpm run check && vite build",
+    "start": "node --env-file-if-exists=.env server/start.mjs",
+    "test": "node --test tests/*.mjs",
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@fontsource-variable/mozilla-headline": "^6.0.0",
+    "@tanstack/react-query": "^5.108.11",
+    "better-auth": "^1.7.32",
+    "lucide-react": "^1.96.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-markdown": "^10.1.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}

@@ -1,0 +1,30 @@
+services:
+  lifelog:
+    build: .
+    network_mode: host
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 20s
+    user: "1000:1000"
+    read_only: true
+    env_file:
+      - .env
+    environment:
+      DATA_DIR: /data
+      NODE_ENV: production
+      NODE_OPTIONS: --max-old-space-size=192
+    volumes:
+      - /var/www/lifelog/data:/data
+    tmpfs:
+      - /tmp:noexec,nosuid,nodev,size=16m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 68
+    mem_limit: 256m
+    logging:
+      driver: json-file
+      options:
+        max-size: 5m
+        max-file: "2"

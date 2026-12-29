@@ -1,0 +1,32 @@
+name: LifeLog CI
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Install pinned pnpm and dependencies
+        run: |
+          npm install -g pnpm@latest
+          pnpm install --frozen-lockfile
+      - run: pnpm test
+      - run: pnpm run build
+      - name: Verify production container
+        run: |
+          node cli/setup.mjs
+          sed -i 's|^ORIGIN=.*|ORIGIN=https://journal.example.com|' .env
+          sudo install -d -m 700 -o 1000 -g 1000 data
+          docker compose config --quiet
+          docker compose up --build -d --wait --wait-timeout 180
+          curl -fsSI http://127.0.0.1:4827/api/reachable | grep -i '^X-LifeLog-Ready: 1'
+          docker compose exec -T lifelog node cli/index.mjs status
+      - if: always()
+        run: docker compose down --remove-orphans
