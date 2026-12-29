@@ -34,9 +34,11 @@ It is designed for one person (one owner account), keeps every note locked (encr
 
 ---
 
-## Server Setup with Docker
+## Server Setup with Docker (Direct build method best for local system and homelabs)
 
 Hosting LifeLog on a small Linux server (VPS) lets you access your journal from your phone and computer using your own HTTPS web address.
+
+> Check **[Install on VPS](docker.md)**  
 
 ### What you need
 
